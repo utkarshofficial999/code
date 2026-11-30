@@ -7,28 +7,25 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’).
- * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings, including the separator itself.
+ * Encode each string by prefixing its length followed by a special separator (e.g., ‘#’). Because the length is written in decimal digits, the separator never appears inside the length field, so decoding can reliably split the stream back into the original strings, even if the strings themselves contain any characters.
  *
  * --- Approach ---
  * 1. **Encode**
  * * Iterate over the input vector `strs`.
- * * For each string `s`, append `to_string(s.size())`, then a delimiter `'/'`, then `s` itself to the result string.
- * * The delimiter is guaranteed to appear **after** the length, so the length can be parsed unambiguously.
+ * * For each string `s`, append `to_string(s.size())`, then the separator `'#'`, then `s` itself to the result string.
+ * * Return the concatenated result.
  * 
  * 2. **Decode**
- * * Scan the encoded string `s` from left to right.
- * * For each token:
- * * Read characters until the delimiter `'/'` – this substring is the length `len`.
- * * Convert `len` to an integer.
- * * The next `len` characters form the original string; append it to the answer vector.
- * * Move the cursor past those `len` characters and repeat until the end of `s`.
+ * * Scan the encoded string from left to right.
+ * * Read characters until the separator `'#'` is found – this substring is the decimal length `len`.
+ * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
+ * * Continue until the whole encoded string is consumed.
  * 
- * 3. Return the built vector.
+ * Both steps run in linear time with respect to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (each character is processed a constant number of times).
- * Space Complexity: O(N) for the encoded string and the output vector (no extra auxiliary structures beyond the output).
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
+ * Space Complexity: O(N) for the output of encode and for the vector returned by decode.
  */
 
 #include <iostream>
@@ -47,45 +44,40 @@ using namespace std;
 
 class Solution {
 public:
-    // Encode a list of strings to a single string.
+    // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve( (size_t) accumulate(strs.begin(), strs.end(), 0LL,
+        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
                                             [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reservation
+                         + strs.size() * 5 ); // rough reservation
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // delimiter separating length and content
+            encoded += '#';          // separator that never appears in the length field
             encoded += s;
         }
         return encoded;
     }
 
-    // Decode a single string back to a list of strings.
+    // Decodes a single string to a list of strings.
     vector<string> decode(const string& s) {
-        vector<string> decoded;
+        vector<string> result;
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // find delimiter '/'
-            size_t slashPos = s.find('/', i);
-            // It must exist in a valid encoding
-            if (slashPos == string::npos) break; // malformed input, safeguard
+            // find the separator '#'
+            size_t sep = s.find('#', i);
+            // safety check – the input is guaranteed to be well‑formed
+            if (sep == string::npos) break;
 
-            // length substring [i, slashPos)
-            size_t len = 0;
-            for (size_t j = i; j < slashPos; ++j) {
-                len = len * 10 + (s[j] - '0');
-            }
+            // length of the next string
+            size_t len = stoull(s.substr(i, sep - i));
+            i = sep + 1; // move past '#'
 
-            // extract the string of length 'len' after the slash
-            size_t start = slashPos + 1;
-            decoded.emplace_back(s.substr(start, len));
-
-            // move cursor to the next encoded block
-            i = start + len;
+            // extract the string of length 'len'
+            result.emplace_back(s.substr(i, len));
+            i += len; // move to the start of the next length field
         }
-        return decoded;
+        return result;
     }
 };
