@@ -7,26 +7,33 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator. The length tells us exactly where the next string starts, so decoding is unambiguous even if the original strings contain any characters.
+ * Encode each string by prefixing it with its length and a special separator.
+ * During decoding we can read the length up to the separator, then extract exactly that many characters – this works for any possible characters inside the original strings.
  *
  * --- Approach ---
- * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `t`, append `to_string(t.size())`, a delimiter (choose '`/`'), and then `t` itself to the result string.
- * * The delimiter is guaranteed not to be part of the length representation, so the format is `len/str`.
+ * 1. **Encoding**
+ * * Initialise an empty `std::string ans`.
+ * * For every string `s` in the input vector:
+ * – Append `std::to_string(s.size())`.
+ * – Append a delimiter that never appears in the length representation, e.g. `'#'`.
+ * – Append the string `s` itself.
+ * * Return the concatenated result.
  * 
- * 2. **Decode**
+ * 2. **Decoding**
  * * Scan the encoded string from left to right.
- * * Read characters until the delimiter '`/`' to obtain the length `len`.
- * * Convert the collected characters to an integer.
- * * Extract the next `len` characters as the original string and push it into the answer vector.
- * * Continue until the whole encoded string is processed.
+ * * For each token:
+ * – Read characters until the delimiter `'#'` to obtain the length `len`.
+ * – Convert the collected characters to an integer.
+ * – Take the next `len` characters as the original string and push it into the answer vector.
+ * * Continue until the whole encoded string is consumed.
  * 
- * Both steps run in linear time with respect to the total number of characters.
+ * 3. **Correctness Guarantees**
+ * * The delimiter separates the length from the payload, so the payload may contain any character (including `'#'`) without ambiguity.
+ * * Length‑prefix ensures we know exactly where each original string ends, even when it is empty.
  *
  * --- Complexity ---
- * Time Complexity:  O(total_chars) – each character is visited a constant number of times during encoding and decoding.
- * Space Complexity: O(total_chars) – the encoded string stores all characters plus a small overhead for the length prefixes.
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (including the extra characters for lengths and delimiters).
+ * Space Complexity: O(N) for the encoded string and the vector produced by decoding.
  */
 
 #include <iostream>
@@ -40,43 +47,75 @@
 #include <cmath>
 using namespace std;
 
-#include <bits/stdc++.h>
-using namespace std;
+#include <string>
+#include <vector>
+#include <cstddef>   // for size_t
+#include <stdexcept> // for std::invalid_argument
 
 class Solution {
 public:
-    // Encodes a list of strings to a single string.
-    string encode(const vector<string>& strs) {
-        string encoded;
-        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
-                                            [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reserve
+    // Encode a list of strings to a single string.
+    std::string encode(const std::vector<std::string>& strs) {
+        std::string encoded;
+        encoded.reserve(estimateSize(strs)); // optional reservation for speed
 
-        for (const string& s : strs) {
-            encoded += to_string(s.size());
-            encoded += '/';          // delimiter separating length and string
-            encoded += s;
+        for (const auto& s : strs) {
+            encoded += std::to_string(s.size());
+            encoded += '#';               // delimiter
+            encoded += s;                 // actual string (may be empty)
         }
         return encoded;
     }
 
-    // Decodes a single string to a list of strings.
-    vector<string> decode(const string& s) {
-        vector<string> result;
-        size_t i = 0, n = s.size();
+    // Decode a single string back to a list of strings.
+    std::vector<std::string> decode(const std::string& s) {
+        std::vector<std::string> result;
+        std::size_t i = 0;
+        const std::size_t n = s.size();
 
         while (i < n) {
-            // read length
-            size_t j = i;
-            while (j < n && s[j] != '/') ++j;
-            // j now points to the delimiter
-            size_t len = stoull(s.substr(i, j - i));
-            i = j + 1; // move past delimiter
+            // 1) read length
+            std::size_t j = i;
+            while (j < n && s[j] != '#') ++j;
+            if (j == n) throw std::invalid_argument("Invalid encoded string: missing delimiter");
 
-            // extract the original string of length 'len'
-            result.emplace_back(s.substr(i, len));
-            i += len;
+            std::size_t len = 0;
+            // convert substring [i, j) to integer
+            for (std::size_t k = i; k < j; ++k) {
+                char c = s[k];
+                if (c < '0' || c > '9')
+                    throw std::invalid_argument("Invalid encoded string: non‑digit in length");
+                len = len * 10 + (c - '0');
+            }
+
+            // 2) extract the actual string of length 'len'
+            std::size_t start = j + 1; // character after '#'
+            if (start + len > n) throw std::invalid_argument("Invalid encoded string: length exceeds data");
+
+            result.emplace_back(s.substr(start, len));
+            i = start + len; // move to next encoded block
         }
         return result;
+    }
+
+private:
+    // Helper to roughly estimate needed capacity for the encoded string.
+    static std::size_t estimateSize(const std::vector<std::string>& strs) {
+        std::size_t total = 0;
+        for (const auto& s : strs) {
+            // digits of length + 1 delimiter + actual characters
+            total += numDigits(s.size()) + 1 + s.size();
+        }
+        return total;
+    }
+
+    static std::size_t numDigits(std::size_t x) {
+        if (x == 0) return 1;
+        std::size_t cnt = 0;
+        while (x) {
+            ++cnt;
+            x /= 10;
+        }
+        return cnt;
     }
 };
