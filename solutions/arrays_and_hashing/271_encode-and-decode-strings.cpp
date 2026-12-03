@@ -7,29 +7,29 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a separator that can never appear in the length representation (e.g., ‘/’). During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings, including empty strings.
+ * Encode each string with its length followed by a special separator that never appears in the length representation. While decoding we can read the length, skip the separator and extract exactly that many characters. This makes the process linear and immune to any characters inside the original strings (including the separator itself).
  *
  * --- Approach ---
- * 1. **Encode**
- * * Initialise an empty `std::string ans`.
- * * For every string `str` in the input vector:
- * – Append `std::to_string(str.size())`, then a single separator `'/'`, then the string itself.
- * * Return the concatenated result.
+ * 1. **Encoding**
+ * * Iterate over the input vector `strs`.
+ * * For each string `s`, append `to_string(s.size())`, then a delimiter (choose '`/`'), then `s` itself to the result string.
+ * * The final concatenated string is returned.
  * 
- * 2. **Decode**
- * * Initialise an empty `std::vector<std::string> res` and an index `i = 0`.
- * * While `i` is less than the encoded string length:
- * – Find the next separator `'/'` starting from `i`. The substring `[i, pos)` is the length of the next original string.
- * – Convert that substring to an integer `len`.
- * – The original string starts at `pos + 1` and spans `len` characters. Extract it and push into `res`.
- * – Move `i` to `pos + 1 + len` and repeat.
- * * Return `res`.
+ * 2. **Decoding**
+ * * Scan the encoded string from left to right.
+ * * For each segment, read characters until the delimiter '`/`' to obtain the length `len`.
+ * * Convert the extracted length to an integer.
+ * * The next `len` characters form the original string; push it into the answer vector.
+ * * Move the cursor past the processed part and repeat until the whole encoded string is consumed.
  * 
- * 3. The separator `'/'` is safe because the length part consists only of digits, never the separator.
+ * 3. **Edge Cases**
+ * * Empty input vector → encode returns an empty string; decode of an empty string returns an empty vector.
+ * * Empty strings inside the vector are handled because their length is `0`.
+ * * The delimiter '`/`' is safe because it never appears in the numeric length representation.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (both encoding and decoding scan each character once).
- * Space Complexity: O(N) for the output string / vector (aside from the input).
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (including the added length fields).
+ * Space Complexity: O(N) for the encoded string and the decoded vector.
  */
 
 #include <iostream>
@@ -51,12 +51,10 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
-                                           [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reservation
+        encoded.reserve(strs.size() * 10); // rough reservation
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // separator
+            encoded += '/';          // delimiter between length and content
             encoded += s;
         }
         return encoded;
@@ -67,14 +65,17 @@ public:
         vector<string> decoded;
         size_t i = 0, n = s.size();
         while (i < n) {
-            // locate separator
-            size_t sep = s.find('/', i);
-            // length substring is [i, sep)
-            int len = stoi(s.substr(i, sep - i));
-            // extract the actual string
-            string cur = s.substr(sep + 1, len);
-            decoded.push_back(std::move(cur));
-            i = sep + 1 + len;
+            // read length
+            size_t j = i;
+            while (j < n && s[j] != '/') ++j;
+            // j now points to the delimiter
+            string lenStr = s.substr(i, j - i);
+            size_t len = stoull(lenStr); // safe for large lengths
+            // move past delimiter
+            i = j + 1;
+            // extract the original string of length len
+            decoded.emplace_back(s.substr(i, len));
+            i += len;
         }
         return decoded;
     }
