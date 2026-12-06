@@ -7,24 +7,25 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’). Because the length tells us exactly how many characters belong to the original string, the separator can appear anywhere inside the string without ambiguity. Decoding simply reads a length, skips the separator, and extracts that many characters.
+ * Encode each string with its length followed by a unique separator (e.g., ‘/’). Knowing the length lets us extract the original string unambiguously, even if the string itself contains the separator.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `s`, append `to_string(s.size())`, then a single delimiter `'/'`, then `s` itself to the result string.
- * * Return the concatenated result.
+ * - Iterate over the input vector.
+ * - For each string `s`, append `to_string(s.size())`, then a separator `'/'`, then `s` itself to the result string.
+ * - The concatenation of all such blocks forms the encoded representation.
  * 
  * 2. **Decode**
- * * Scan the encoded string from left to right.
- * * For each token, read characters until the delimiter `'/'` to obtain the length `len`.
- * * Convert `len` to an integer, then read the next `len` characters as the original string and push it into the answer vector.
- * * Continue until the whole encoded string is consumed.
+ * - Scan the encoded string from left to right.
+ * - Locate the next separator `'/'` to read the length prefix.
+ * - Convert the length substring to an integer `len`.
+ * - The next `len` characters form the original string; push it into the answer vector.
+ * - Move the cursor past the extracted string and repeat until the end of the encoded string.
  * 
- * Both operations run in linear time with respect to the total number of characters.
+ * Both operations run in linear time relative to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (including length prefixes).
  * Space Complexity: O(N) for the encoded string and the decoded vector (output space).
  */
 
@@ -49,11 +50,11 @@ public:
         string encoded;
         encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
                                             [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size() * 5 ); // rough reservation
+                         + strs.size()*5 ); // rough reserve
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // delimiter that never appears in the length field
+            encoded += '/';
             encoded += s;
         }
         return encoded;
@@ -65,16 +66,13 @@ public:
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // read length
-            size_t j = i;
-            while (j < n && s[j] != '/') ++j;
-            // j now points to the delimiter
-            size_t len = stoull(s.substr(i, j - i));
-            i = j + 1; // skip delimiter
-
-            // extract the original string of length 'len'
+            // find separator '/'
+            size_t slashPos = s.find('/', i);
+            // length substring is [i, slashPos)
+            size_t len = stoull(s.substr(i, slashPos - i));
+            i = slashPos + 1;                     // move past '/'
             result.emplace_back(s.substr(i, len));
-            i += len;
+            i += len;                             // skip the extracted string
         }
         return result;
     }
