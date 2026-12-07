@@ -7,28 +7,27 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator that never appears in the numeric length. During decoding we can read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings, including empty strings.
+ * Encode each string with its length followed by a unique separator (e.g., ‘/’).
+ * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings.
  *
  * --- Approach ---
- * 1. **Encoding**
- * * Iterate over the input vector `strs`.
- * * For each string `t`, append `to_string(t.size())`, then a delimiter (choose `'#'`), then `t` itself to the result string.
- * * The delimiter is safe because it never occurs inside the decimal representation of the length.
+ * 1. **Encode**
+ * * For every string `str` in the input vector, append `to_string(str.size())`, then a separator `'/'`, then the string itself to the result.
+ * * The concatenated result is the encoded single string.
  * 
- * 2. **Decoding**
- * * Scan the encoded string `s` from left to right.
- * * Read characters until the delimiter `'#'` – this substring is the length `len`.
- * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
- * * Move the cursor past the extracted part and repeat until the whole encoded string is processed.
+ * 2. **Decode**
+ * * Scan the encoded string from left to right.
+ * * Locate the next separator `'/'`; the substring before it is the length `len` of the next original string.
+ * * Convert `len` to an integer, move past the separator, take the next `len` characters as one decoded string, and continue until the whole encoded string is processed.
  * 
- * 3. **Edge Cases**
- * * Empty input vector → encoded string is empty, decoding an empty string yields an empty vector.
- * * Empty strings inside the vector are handled because their length is `0` (encoded as `"0#"`).
- * * All possible characters (including `'#'`) are allowed inside the original strings because we never rely on the delimiter inside the string body – we only look for the delimiter after the length field.
+ * 3. **Edge‑case handling**
+ * * Empty input vector → encoded string is empty.
+ * * Empty strings inside the vector are encoded as `"0/"` and decoded correctly.
+ * * Use `size_t`/`stoull` to avoid overflow for very long strings.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times during encode and decode).
- * Space Complexity: O(N) for the output string and the decoded vector (no extra auxiliary structures beyond the result).
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (both encoding and decoding scan each character once).
+ * Space Complexity: O(N) for the output (encoded string or decoded vector).
  */
 
 #include <iostream>
@@ -42,39 +41,42 @@
 #include <cmath>
 using namespace std;
 
-#include <bits/stdc++.h>
-using namespace std;
+#include <string>
+#include <vector>
+#include <cstddef>   // for size_t
+#include <cstdlib>   // for std::stoull
 
 class Solution {
 public:
     // Encodes a list of strings to a single string.
-    string encode(const vector<string>& strs) {
-        string encoded;
-        encoded.reserve( (size_t) accumulate(strs.begin(), strs.end(), 0LL,
-                                            [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reservation
-
-        for (const string& s : strs) {
-            encoded += to_string(s.size());
-            encoded += '#';               // delimiter after length
-            encoded += s;                 // actual string (may be empty)
+    std::string encode(const std::vector<std::string>& strs) {
+        std::string encoded;
+        encoded.reserve( // optional reservation to reduce reallocations
+            std::accumulate(strs.begin(), strs.end(), static_cast<std::size_t>(0),
+                            [](std::size_t sum, const std::string& s){ return sum + s.size() + 20; }));
+        for (const std::string& s : strs) {
+            encoded += std::to_string(s.size());
+            encoded += '/';
+            encoded += s;
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
-    vector<string> decode(const string& s) {
-        vector<string> result;
-        size_t i = 0, n = s.size();
+    std::vector<std::string> decode(const std::string& s) {
+        std::vector<std::string> result;
+        std::size_t i = 0;
+        while (i < s.size()) {
+            // find the separator that ends the length field
+            std::size_t slashPos = s.find('/', i);
+            // malformed input guard (should not happen in LeetCode tests)
+            if (slashPos == std::string::npos) break;
 
-        while (i < n) {
-            // find delimiter '#'
-            size_t delimPos = s.find('#', i);
-            // safety: delimPos must exist (input is guaranteed to be produced by encode)
-            size_t len = stoull(s.substr(i, delimPos - i));
-            i = delimPos + 1; // move past '#'
-            result.emplace_back(s.substr(i, len));
-            i += len; // move to start of next length field
+            // length of the next original string
+            std::size_t len = static_cast<std::size_t>(std::stoull(s.substr(i, slashPos - i)));
+            i = slashPos + 1;                     // move past the separator
+            result.emplace_back(s.substr(i, len)); // extract the original string
+            i += len;                             // advance to the start of the next length field
         }
         return result;
     }
