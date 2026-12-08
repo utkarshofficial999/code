@@ -7,29 +7,25 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing its length and a special separator (e.g., ‘#’).
- * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings.
+ * Encode each string by prefixing it with its length and a delimiter that never appears in the length representation (e.g., ‘#’). During decoding we can read the length, skip the delimiter, and extract exactly that many characters – this works for any possible characters inside the original strings, including empty strings.
  *
  * --- Approach ---
  * 1. **Encode**
  * * Iterate over the input vector `strs`.
- * * For each string `s` append `to_string(s.size())`, then a delimiter `'#'`, then `s` itself to the result string.
- * * The delimiter is chosen because the length is read as a decimal number; `'#'` never appears inside the numeric part, so the split is unambiguous.
+ * * For each string `s`, append `to_string(s.size())`, then a special delimiter `'#'`, then `s` itself to the result string.
+ * * Return the concatenated result.
  * 
  * 2. **Decode**
  * * Scan the encoded string `s` from left to right.
- * * Read characters until `'#'` is encountered – this substring is the length `len`.
+ * * Read characters until the delimiter `'#'` to obtain the length `len` of the next original string.
  * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
- * * Move the cursor past the extracted part and repeat until the whole encoded string is processed.
+ * * Continue until the whole encoded string is processed.
  * 
- * 3. **Edge Cases**
- * * Empty input vector → encoded string is empty, decoding returns an empty vector.
- * * Empty strings inside the vector are handled because their length is `0` (`"0#"`).
- * * All characters (including `'#'`) are safely stored because the delimiter is only used **outside** the length field.
+ * Both steps run in linear time with respect to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times).
- * Space Complexity: O(N) for the encoded string and the decoded vector (output space).
+ * Time Complexity:  O(total_chars) – each character is visited a constant number of times during encoding and decoding.
+ * Space Complexity: O(total_chars) – the encoded string and the output vector together store all characters.
  */
 
 #include <iostream>
@@ -49,22 +45,22 @@ using namespace std;
 class Solution {
 public:
     // Encodes a list of strings to a single string.
-    string encode(vector<string>& strs) {
+    string encode(const vector<string>& strs) {
         string encoded;
         encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
-                                            [](long long sum, const string& s){ return sum + s.size(); })
+                         [](long long sum, const string& s){ return sum + s.size(); })
                          + strs.size()*5 ); // rough reserve
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '#';          // delimiter separating length and content
+            encoded += '#';          // delimiter that never appears in the length part
             encoded += s;
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
-    vector<string> decode(string s) {
+    vector<string> decode(const string& s) {
         vector<string> result;
         size_t i = 0, n = s.size();
 
@@ -74,12 +70,12 @@ public:
             while (j < n && s[j] != '#') ++j;
             // j now points to delimiter
             string lenStr = s.substr(i, j - i);
-            size_t len = stoull(lenStr);   // safe for large lengths
-            // move past delimiter
-            i = j + 1;
-            // extract the original string
+            size_t len = stoull(lenStr);   // length of the next original string
+            i = j + 1;                     // move past '#'
+
+            // extract the original string of length 'len'
             result.emplace_back(s.substr(i, len));
-            i += len;
+            i += len;                      // move to the start of the next encoded block
         }
         return result;
     }
