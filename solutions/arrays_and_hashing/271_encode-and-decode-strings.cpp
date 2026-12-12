@@ -7,26 +7,29 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’). Because the length tells us exactly how many characters belong to the original string, the separator can never be ambiguous, even if the original strings contain any possible characters.
+ * Encode each string by prefixing it with its length and a separator that never appears in the length representation.
+ * During decoding we can read the length, skip the separator and extract exactly that many characters – this works for any possible characters inside the original strings, including empty strings.
  *
  * --- Approach ---
  * 1. **Encode**
- * * For every string `str` in the input vector, compute `len = str.size()`.
- * * Append `len`, a separator `'/'`, and then `str` itself to the result string.
+ * * For every string `str` in the input vector:
+ * – Compute `len = str.size()`.
+ * – Append `len`, a special separator (e.g., '`/`'), and then `str` itself to the result string.
  * * The final concatenated string is returned.
  * 
  * 2. **Decode**
  * * Scan the encoded string from left to right.
- * * Locate the next separator `'/'` to obtain the length of the next original string.
- * * Convert the substring before `'/'` to an integer `len`.
- * * The next `len` characters after the separator form the original string – push it into the answer vector.
- * * Move the cursor past those `len` characters and repeat until the whole encoded string is processed.
+ * * For each segment:
+ * – Read characters until the separator '`/`' to obtain the length `len`.
+ * – Convert the collected digits to an integer.
+ * – The next `len` characters form the original string; add it to the answer vector.
+ * – Move the cursor past the extracted string and repeat until the end of the encoded data.
  * 
- * Both operations run in linear time with respect to the total number of characters.
+ * 3. The separator '`/`' is safe because it never appears in the numeric length part, and the length tells us exactly how many characters to read, so any character (including '`/`') inside the original string is handled correctly.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (including the added length fields).
- * Space Complexity: O(N) for the output of encode and for the vector returned by decode (the algorithm itself uses only O(1) auxiliary space).
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (both encoding and decoding scan each character once).
+ * Space Complexity: O(N) for the output string in encode and for the vector of strings in decode.
  */
 
 #include <iostream>
@@ -54,26 +57,32 @@ public:
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';               // separator that never appears in the length part
-            encoded += s;
+            encoded += '/';               // separator
+            encoded += s;                 // actual string (may contain any chars)
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
     vector<string> decode(const string& s) {
-        vector<string> decoded;
+        vector<string> result;
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // find the separator that ends the length field
-            size_t slashPos = s.find('/', i);
-            // (The problem guarantees a valid encoding, so slashPos will always be found)
-            size_t len = stoull(s.substr(i, slashPos - i));
-            i = slashPos + 1;                     // move past the separator
-            decoded.emplace_back(s.substr(i, len));
-            i += len;                             // skip the extracted string
+            // read length
+            size_t j = i;
+            while (j < n && s[j] != '/') ++j;
+            // j now points to the separator
+            long long len = 0;
+            for (size_t k = i; k < j; ++k) {
+                len = len * 10 + (s[k] - '0');
+            }
+            // move past separator
+            i = j + 1;
+            // extract the string of length 'len'
+            result.emplace_back(s.substr(i, (size_t)len));
+            i += (size_t)len;
         }
-        return decoded;
+        return result;
     }
 };
