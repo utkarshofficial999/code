@@ -7,29 +7,27 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a separator that never appears in the length representation.
- * During decoding we can read the length, skip the separator and extract exactly that many characters – this works for any possible characters inside the original strings, including empty strings.
+ * Encode each string by prefixing it with its length and a special separator (e.g., ‘#’).
+ * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any characters, including the separator itself, and for empty strings.
  *
  * --- Approach ---
  * 1. **Encode**
- * * For every string `str` in the input vector:
- * – Compute `len = str.size()`.
- * – Append `len`, a special separator (e.g., '`/`'), and then `str` itself to the result string.
- * * The final concatenated string is returned.
+ * * Iterate over the input vector `strs`.
+ * * For each string `s` append `to_string(s.size())`, then a delimiter `'#'`, then `s` itself to the result string.
+ * * Return the concatenated result.
  * 
  * 2. **Decode**
  * * Scan the encoded string from left to right.
- * * For each segment:
- * – Read characters until the separator '`/`' to obtain the length `len`.
- * – Convert the collected digits to an integer.
- * – The next `len` characters form the original string; add it to the answer vector.
- * – Move the cursor past the extracted string and repeat until the end of the encoded data.
+ * * Read characters until the delimiter `'#'` – this substring is the length `len`.
+ * * Convert `len` to an integer, then take the next `len` characters as the original string.
+ * * Advance the pointer past the extracted string and repeat until the whole encoded string is processed.
+ * * Return the collected strings.
  * 
- * 3. The separator '`/`' is safe because it never appears in the numeric length part, and the length tells us exactly how many characters to read, so any character (including '`/`') inside the original string is handled correctly.
+ * Both operations run in linear time with respect to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (both encoding and decoding scan each character once).
- * Space Complexity: O(N) for the output string in encode and for the vector of strings in decode.
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including delimiters).
+ * Space Complexity: O(N) for the encoded string and the vector returned by decode.
  */
 
 #include <iostream>
@@ -53,12 +51,12 @@ public:
         string encoded;
         encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
                                             [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reservation
+                         + strs.size()*5 ); // rough reserve
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';               // separator
-            encoded += s;                 // actual string (may contain any chars)
+            encoded += '#';          // delimiter that separates length from data
+            encoded += s;
         }
         return encoded;
     }
@@ -69,19 +67,18 @@ public:
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // read length
-            size_t j = i;
-            while (j < n && s[j] != '/') ++j;
-            // j now points to the separator
-            long long len = 0;
-            for (size_t k = i; k < j; ++k) {
-                len = len * 10 + (s[k] - '0');
-            }
-            // move past separator
-            i = j + 1;
+            // find delimiter '#'
+            size_t delimPos = s.find('#', i);
+            // safety check – malformed input should not happen in LeetCode tests
+            if (delimPos == string::npos) break;
+
+            // length of the next string
+            size_t len = stoull(s.substr(i, delimPos - i));
+            i = delimPos + 1; // move past '#'
+
             // extract the string of length 'len'
-            result.emplace_back(s.substr(i, (size_t)len));
-            i += (size_t)len;
+            result.emplace_back(s.substr(i, len));
+            i += len; // move to the start of the next encoded block
         }
         return result;
     }
