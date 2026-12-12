@@ -7,27 +7,24 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘#’).
- * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any characters, including the separator itself, and for empty strings.
+ * Encode each string by prefixing it with its length and a special separator. Because the length is written in decimal, the separator (e.g., ‘/’) can never be part of the length, allowing us to unambiguously split the encoded stream while still supporting any possible characters inside the original strings (including the separator itself).
  *
  * --- Approach ---
  * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `s` append `to_string(s.size())`, then a delimiter `'#'`, then `s` itself to the result string.
- * * Return the concatenated result.
+ * * For every string `str` in the input vector, append `to_string(str.size())`, then a single separator character `'/'`, then the string itself to the result.
+ * * Concatenating all such blocks yields the final encoded string.
  * 
  * 2. **Decode**
  * * Scan the encoded string from left to right.
- * * Read characters until the delimiter `'#'` – this substring is the length `len`.
- * * Convert `len` to an integer, then take the next `len` characters as the original string.
- * * Advance the pointer past the extracted string and repeat until the whole encoded string is processed.
- * * Return the collected strings.
+ * * Read characters until the separator `'/'` is encountered – this substring is the decimal length `len`.
+ * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
+ * * Continue until the whole encoded string is consumed.
  * 
- * Both operations run in linear time with respect to the total number of characters.
+ * Both operations run in linear time with respect to the total number of characters processed.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including delimiters).
- * Space Complexity: O(N) for the encoded string and the vector returned by decode.
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
+ * Space Complexity: O(N) for the output of encode and for the vector returned by decode (the algorithm itself uses only O(1) auxiliary space).
  */
 
 #include <iostream>
@@ -55,7 +52,7 @@ public:
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '#';          // delimiter that separates length from data
+            encoded += '/';          // separator that never appears in the length part
             encoded += s;
         }
         return encoded;
@@ -67,18 +64,17 @@ public:
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // find delimiter '#'
-            size_t delimPos = s.find('#', i);
-            // safety check – malformed input should not happen in LeetCode tests
-            if (delimPos == string::npos) break;
+            // read length
+            size_t j = i;
+            while (j < n && s[j] != '/') ++j;
+            // j now points to the separator
+            string lenStr = s.substr(i, j - i);
+            size_t len = stoull(lenStr);   // safe for large lengths
+            i = j + 1;                     // move past '/'
 
-            // length of the next string
-            size_t len = stoull(s.substr(i, delimPos - i));
-            i = delimPos + 1; // move past '#'
-
-            // extract the string of length 'len'
+            // extract the original string of length 'len'
             result.emplace_back(s.substr(i, len));
-            i += len; // move to the start of the next encoded block
+            i += len;                      // move to the start of next block
         }
         return result;
     }
