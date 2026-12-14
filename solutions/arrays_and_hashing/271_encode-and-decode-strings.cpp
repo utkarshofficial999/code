@@ -7,30 +7,25 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing its length and a special separator (e.g., ‘/’). During decoding we read the length, skip the separator and extract exactly that many characters. Because the length tells us where a string ends, the original content can contain any character, including the separator itself.
+ * Encode each string by prefixing its length and a special separator (e.g., ‘#’). Because the length is known, the decoder can read exactly that many characters regardless of the string’s content, so any character (including the separator) is safely handled.
  *
  * --- Approach ---
- * 1. **Encoding**
- * * Initialise an empty result string.
- * * For every string `s` in the input vector, append `to_string(s.size())`, then a delimiter `'/'`, then the string `s` itself.
- * * Return the concatenated result.
+ * 1. **Encode**
+ * * Iterate over the input vector `words`.
+ * * For each word `w`, append `w.size()` followed by a delimiter `'#'` and then the word itself to the result string.
+ * * The delimiter separates the length field from the actual data; the length tells the decoder where the next word starts.
  * 
- * 2. **Decoding**
+ * 2. **Decode**
  * * Scan the encoded string from left to right.
- * * Locate the next delimiter `'/'`; the substring before it is the decimal representation of the next string’s length.
- * * Convert that length to an integer (`stoll` → `size_t`).
- * * The following `len` characters form the original string; push it into the answer vector.
- * * Move the cursor past the extracted part and repeat until the whole encoded string is processed.
- * * Return the reconstructed vector.
+ * * Read characters until the delimiter `'#'` to obtain the length `len` of the next word.
+ * * Convert `len` to an integer, then take the next `len` characters as the original word and push it into the answer vector.
+ * * Continue until the whole string is processed.
  * 
- * 3. **Edge Cases**
- * * Empty input vector → encode returns an empty string; decode of an empty string returns an empty vector.
- * * Strings may be empty; they are encoded as `"0/"`.
- * * Lengths can be large; we use `long long` for conversion and `size_t` for indexing to avoid overflow.
+ * Both operations run in linear time with respect to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times).
- * Space Complexity: O(N) for the output of both encode and decode (the encoded string and the reconstructed vector).
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
+ * Space Complexity: O(N) for the encoded string and the vector produced by decode.
  */
 
 #include <iostream>
@@ -47,18 +42,15 @@ using namespace std;
 #include <bits/stdc++.h>
 using namespace std;
 
-class Codec {
+class Solution {
 public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
-                                            [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reservation
-
+        encoded.reserve(strs.size() * 10); // rough reservation
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';
+            encoded += '#';          // delimiter separating length and data
             encoded += s;
         }
         return encoded;
@@ -68,18 +60,17 @@ public:
     vector<string> decode(const string& s) {
         vector<string> result;
         size_t i = 0, n = s.size();
-
         while (i < n) {
-            // find delimiter '/'
+            // read length
             size_t j = i;
-            while (j < n && s[j] != '/') ++j;
-            // length substring [i, j)
-            long long len_ll = stoll(s.substr(i, j - i));
-            size_t len = static_cast<size_t>(len_ll);
-            // extract the string after the delimiter
-            size_t start = j + 1;
-            result.emplace_back(s.substr(start, len));
-            i = start + len;
+            while (j < n && s[j] != '#') ++j;
+            // safety: malformed input (should not happen in LeetCode)
+            if (j == n) break;
+            size_t len = stoull(s.substr(i, j - i));
+            i = j + 1; // skip '#'
+            // extract the word
+            result.emplace_back(s.substr(i, len));
+            i += len;
         }
         return result;
     }
