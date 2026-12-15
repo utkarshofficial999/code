@@ -7,25 +7,26 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’).
- * During decoding we can read the length, skip the separator, and extract exactly that many characters – no matter what characters the original string contains.
+ * Encode each string by prefixing it with its length and a separator that never appears in the length representation (e.g., ‘#’). While decoding we read the length, skip the separator, and then take exactly that many characters – the original string can contain any character, even the separator, because we never rely on searching for it inside the payload.
  *
  * --- Approach ---
  * 1. **Encode**
- * * For every string `str` in the input vector, append `to_string(str.size())`, then a delimiter `'/'`, then `str` itself to the result string.
- * * The delimiter is guaranteed not to be part of the length representation, so the decoding process can reliably locate it.
+ * * Iterate over the input vector `strs`.
+ * * For each string `s`, append `to_string(s.size())`, then a single character `'#'`, then `s` itself to the result string.
+ * * The final concatenated string is returned.
  * 
  * 2. **Decode**
- * * Scan the encoded string from left to right.
- * * Find the next `'/'` – the characters before it form the length `len`.
- * * Convert `len` to an integer, then take the next `len` characters as the original string.
- * * Advance the pointer past the extracted part and repeat until the whole encoded string is processed.
+ * * Scan the encoded string `s` from left to right.
+ * * For each segment, read characters until `'#'` to obtain the length `len`.
+ * * Convert the collected digits to an integer.
+ * * Extract the next `len` characters as the original string and push it into the answer vector.
+ * * Move the cursor past the extracted part and repeat until the end of `s`.
  * 
- * 3. Return the reconstructed vector of strings.
+ * Both operations touch each character exactly once, giving linear time.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (both encoding and decoding scan each character once).
- * Space Complexity: O(N) for the output (the encoded string or the decoded vector). No extra auxiliary structures beyond a few indices.
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
+ * Space Complexity: O(N) for the encoded string and the vector produced by decoding (output space).
  */
 
 #include <iostream>
@@ -39,45 +40,45 @@
 #include <cmath>
 using namespace std;
 
-#include <string>
-#include <vector>
-#include <sstream>
-#include <cstdlib>
+#include <bits/stdc++.h>
+using namespace std;
 
 class Solution {
 public:
     // Encodes a list of strings to a single string.
-    std::string encode(const std::vector<std::string>& strs) {
-        std::string encoded;
-        for (const auto& s : strs) {
-            encoded += std::to_string(s.size());
-            encoded += '/';               // delimiter separating length and content
+    string encode(const vector<string>& strs) {
+        string encoded;
+        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
+                                            [](long long sum, const string& s){ return sum + s.size(); })
+                         + strs.size() * 5 ); // rough reservation
+
+        for (const string& s : strs) {
+            encoded += to_string(s.size());
+            encoded += '#';               // separator between length and content
             encoded += s;
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
-    std::vector<std::string> decode(const std::string& s) {
-        std::vector<std::string> result;
-        size_t i = 0;
-        while (i < s.size()) {
-            // locate delimiter '/'
-            size_t slashPos = s.find('/', i);
-            // safety check (should never happen for a valid encoding)
-            if (slashPos == std::string::npos) break;
+    vector<string> decode(const string& s) {
+        vector<string> result;
+        size_t i = 0, n = s.size();
 
-            // length substring -> integer
-            std::string lenStr = s.substr(i, slashPos - i);
-            size_t len = std::stoull(lenStr);   // use unsigned long long to avoid overflow
+        while (i < n) {
+            // read length
+            size_t j = i;
+            while (j < n && s[j] != '#') ++j;
+            // j now points to '#'
+            long long len = 0;
+            for (size_t k = i; k < j; ++k) {
+                len = len * 10 + (s[k] - '0');
+            }
+            i = j + 1; // skip '#'
 
-            // extract the original string of length 'len'
-            size_t start = slashPos + 1;
-            std::string word = s.substr(start, len);
-            result.push_back(std::move(word));
-
-            // move index to the beginning of the next encoded block
-            i = start + len;
+            // extract the string of length len
+            result.emplace_back(s.substr(i, (size_t)len));
+            i += (size_t)len;
         }
         return result;
     }
