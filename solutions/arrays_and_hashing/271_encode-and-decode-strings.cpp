@@ -7,25 +7,25 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing its length and a special separator (e.g., ‘#’). Because the length is known, the decoder can read exactly that many characters regardless of the string’s content, so any character (including the separator) is safely handled.
+ * Encode each string with its length followed by a special separator (e.g., ‘/’). The length tells us exactly where a string ends, so the original content can contain any character, including the separator itself.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Iterate over the input vector `words`.
- * * For each word `w`, append `w.size()` followed by a delimiter `'#'` and then the word itself to the result string.
- * * The delimiter separates the length field from the actual data; the length tells the decoder where the next word starts.
+ * * Iterate over the input vector `strs`.
+ * * For each string `t`, append `to_string(t.size())`, then a delimiter `'/'`, then the string itself to a result string `res`.
+ * * Return `res`.
  * 
  * 2. **Decode**
- * * Scan the encoded string from left to right.
- * * Read characters until the delimiter `'#'` to obtain the length `len` of the next word.
- * * Convert `len` to an integer, then take the next `len` characters as the original word and push it into the answer vector.
- * * Continue until the whole string is processed.
+ * * Scan the encoded string `s` from left to right.
+ * * Read characters until the delimiter `'/'` to obtain the length `len` of the next original string.
+ * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
+ * * Continue until the whole encoded string is processed.
  * 
- * Both operations run in linear time with respect to the total number of characters.
+ * Both steps run in linear time with respect to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
- * Space Complexity: O(N) for the encoded string and the vector produced by decode.
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined.
+ * Space Complexity: O(N) for the encoded string (and for the output vector during decoding).
  */
 
 #include <iostream>
@@ -39,38 +39,44 @@
 #include <cmath>
 using namespace std;
 
-#include <bits/stdc++.h>
-using namespace std;
+#include <string>
+#include <vector>
+#include <cstddef>
 
 class Solution {
 public:
     // Encodes a list of strings to a single string.
-    string encode(const vector<string>& strs) {
-        string encoded;
-        encoded.reserve(strs.size() * 10); // rough reservation
-        for (const string& s : strs) {
-            encoded += to_string(s.size());
-            encoded += '#';          // delimiter separating length and data
+    std::string encode(const std::vector<std::string>& strs) {
+        std::string encoded;
+        // Reserve approximate size to avoid many reallocations
+        size_t total_len = 0;
+        for (const auto& s : strs) total_len += s.size() + 10; // extra for length and delimiter
+        encoded.reserve(total_len);
+
+        for (const auto& s : strs) {
+            encoded += std::to_string(s.size());
+            encoded += '/';
             encoded += s;
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
-    vector<string> decode(const string& s) {
-        vector<string> result;
+    std::vector<std::string> decode(const std::string& s) {
+        std::vector<std::string> result;
         size_t i = 0, n = s.size();
+
         while (i < n) {
-            // read length
-            size_t j = i;
-            while (j < n && s[j] != '#') ++j;
-            // safety: malformed input (should not happen in LeetCode)
-            if (j == n) break;
-            size_t len = stoull(s.substr(i, j - i));
-            i = j + 1; // skip '#'
-            // extract the word
-            result.emplace_back(s.substr(i, len));
-            i += len;
+            // Find delimiter '/'
+            size_t slash = i;
+            while (slash < n && s[slash] != '/') ++slash;
+            // Extract length
+            size_t len = std::stoul(s.substr(i, slash - i));
+            // Extract the actual string
+            size_t start = slash + 1;
+            result.emplace_back(s.substr(start, len));
+            // Move to the next encoded segment
+            i = start + len;
         }
         return result;
     }
