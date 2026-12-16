@@ -7,27 +7,29 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘#’).
- * During decoding we read the length up to the separator, then take exactly that many characters as the original string. This works for any possible characters inside the strings because the separator is read **after** the length, not searched inside the string.
+ * Encode each string by prefixing it with its length and a non‑numeric separator.
+ * During decoding we can read the length, skip the separator and extract exactly that many characters – no character of the original strings can be mistaken for a delimiter.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `s`, append `to_string(s.size())`, then a delimiter `'#'`, then `s` itself to the result string.
- * * Return the concatenated result.
+ * * For every string `str` in the input vector:
+ * – Append `to_string(str.size())` (its length).
+ * – Append a special separator character, e.g. `'/'`.
+ * – Append the string itself.
+ * * Concatenate all parts into one big string and return it.
  * 
  * 2. **Decode**
- * * Scan the encoded string `s` from left to right.
- * * For each token:
- * a. Find the position of the next delimiter `'#'`.
- * b. Convert the substring before the delimiter to an integer `len`.
- * c. The original string starts right after the delimiter and spans `len` characters.
- * d. Append that substring to the answer vector and move the cursor past it.
- * * Continue until the whole encoded string is processed.
+ * * Scan the encoded string from left to right.
+ * * Locate the next separator `'/'` to obtain the length substring.
+ * * Convert that substring to an integer `len`.
+ * * The next `len` characters form the original string – push it into the result vector.
+ * * Move the cursor past the extracted part and repeat until the end of the encoded string.
+ * 
+ * 3. The separator `'/'` is safe because the length part consists only of digits, so the separator can never be confused with a digit of the length.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (each character is visited a constant number of times).
- * Space Complexity: O(N) for the encoded string and the vector returned by decode (output space).
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (both encode and decode scan each character once).
+ * Space Complexity: O(N) for the encoded string and the output vector (no extra auxiliary structures).
  */
 
 #include <iostream>
@@ -49,12 +51,13 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve( (size_t) accumulate(strs.begin(), strs.end(), 0LL,
+        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
                                             [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reserve
+                         + strs.size()*5 ); // rough reservation
+
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '#';
+            encoded += '/';          // separator between length and content
             encoded += s;
         }
         return encoded;
@@ -62,21 +65,25 @@ public:
 
     // Decodes a single string to a list of strings.
     vector<string> decode(const string& s) {
-        vector<string> decoded;
+        vector<string> result;
         size_t i = 0, n = s.size();
+
         while (i < n) {
-            // find delimiter '#'
-            size_t delim = s.find('#', i);
-            // safety check (should never happen for valid input)
-            if (delim == string::npos) break;
-            // length of the next string
-            size_t len = stoull(s.substr(i, delim - i));
-            // extract the string
-            size_t start = delim + 1;
-            decoded.emplace_back(s.substr(start, len));
+            // find the separator that ends the length field
+            size_t slashPos = s.find('/', i);
+            // safety check (should never happen for a valid encoding)
+            if (slashPos == string::npos) break;
+
+            // extract length
+            size_t len = stoull(s.substr(i, slashPos - i));
+
+            // extract the actual string of length 'len'
+            size_t start = slashPos + 1;
+            result.emplace_back(s.substr(start, len));
+
             // move cursor forward
             i = start + len;
         }
-        return decoded;
+        return result;
     }
 };
