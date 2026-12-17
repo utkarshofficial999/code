@@ -7,29 +7,26 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length followed by a delimiter that never appears in the length itself (a non‑digit character). During decoding we can read the length up to the delimiter, then extract exactly that many characters for the original string. This makes the process deterministic and works for any possible characters inside the strings, including empty strings.
+ * Encode each string by prefixing it with its length and a non‑numeric separator.
+ * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings.
  *
  * --- Approach ---
- * 1. **Encoding**
- * * Initialise an empty `std::string ans`.
- * * For every string `s` in the input vector:
- * * Append `std::to_string(s.size())` (the length).
- * * Append a delimiter, e.g. `'#'`.
- * * Append the string `s` itself.
- * * Return the concatenated result.
+ * 1. **Encode**
+ * * Iterate over the input vector `strs`.
+ * * For each string `s`, append `to_string(s.size())`, a delimiter (choose '`/`'), and then `s` itself to the result string.
+ * * The delimiter is safe because the length part consists only of digits, so the first non‑digit we meet is guaranteed to be the separator.
  * 
- * 2. **Decoding**
- * * Iterate over the encoded string with an index `i`.
- * * Read characters until the delimiter `'#'` to obtain the length `len`.
- * * Convert the collected digits to an integer.
- * * Extract the next `len` characters as the original string and push it into the answer vector.
- * * Move the index past the extracted part and repeat until the end of the encoded string.
+ * 2. **Decode**
+ * * Scan the encoded string `s` from left to right.
+ * * Read characters until the delimiter '`/`' – this substring is the length `len`.
+ * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
+ * * Move the cursor past the extracted part and repeat until the whole encoded string is processed.
  * 
- * Both functions run in linear time with respect to the total number of characters processed.
+ * Both operations run in linear time with respect to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the delimiters added during encoding).
- * Space Complexity: O(N) for the encoded string and the vector returned by decode.
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
+ * Space Complexity: O(N) for the encoded string and the output vector.
  */
 
 #include <iostream>
@@ -49,37 +46,36 @@ using namespace std;
 
 class Solution {
 public:
-    // Encodes a list of strings to a single string.
+    // Encode a list of strings to a single string.
     std::string encode(const std::vector<std::string>& strs) {
         std::string encoded;
-        encoded.reserve(strs.size() * 10); // rough reservation, grows as needed
+        encoded.reserve( (size_t)1e5 ); // optional reserve for speed
         for (const auto& s : strs) {
             encoded += std::to_string(s.size());
-            encoded += '#';               // delimiter that never appears in the length part
+            encoded += '/';               // delimiter that is not a digit
             encoded += s;
         }
         return encoded;
     }
 
-    // Decodes a single string to a list of strings.
+    // Decode a single string to a list of strings.
     std::vector<std::string> decode(const std::string& s) {
-        std::vector<std::string> decoded;
-        std::size_t i = 0;
-        const std::size_t n = s.size();
+        std::vector<std::string> result;
+        std::size_t i = 0, n = s.size();
 
         while (i < n) {
             // read length
             std::size_t len = 0;
-            while (i < n && s[i] != '#') {
+            while (i < n && s[i] != '/') {
                 len = len * 10 + (s[i] - '0');
                 ++i;
             }
-            ++i; // skip the delimiter '#'
+            ++i; // skip the delimiter '/'
 
-            // extract the string of length 'len'
-            decoded.emplace_back(s.substr(i, len));
+            // extract the original string of length 'len'
+            result.emplace_back(s.substr(i, len));
             i += len;
         }
-        return decoded;
+        return result;
     }
 };
