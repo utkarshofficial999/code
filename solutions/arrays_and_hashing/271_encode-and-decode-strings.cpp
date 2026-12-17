@@ -7,25 +7,29 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing its length and a special separator (e.g., ‘#’). Because the length tells us exactly how many characters belong to the current string, the separator itself can appear inside the string without ambiguity.
+ * Encode each string by prefixing it with its length followed by a delimiter that never appears in the length itself (a non‑digit character). During decoding we can read the length up to the delimiter, then extract exactly that many characters for the original string. This makes the process deterministic and works for any possible characters inside the strings, including empty strings.
  *
  * --- Approach ---
- * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `s`, append `to_string(s.size())`, then a delimiter `'#'`, then the string itself to the result.
- * * The final concatenated string represents the whole list.
+ * 1. **Encoding**
+ * * Initialise an empty `std::string ans`.
+ * * For every string `s` in the input vector:
+ * * Append `std::to_string(s.size())` (the length).
+ * * Append a delimiter, e.g. `'#'`.
+ * * Append the string `s` itself.
+ * * Return the concatenated result.
  * 
- * 2. **Decode**
- * * Scan the encoded string from left to right.
+ * 2. **Decoding**
+ * * Iterate over the encoded string with an index `i`.
  * * Read characters until the delimiter `'#'` to obtain the length `len`.
- * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
- * * Continue until the end of the encoded string.
+ * * Convert the collected digits to an integer.
+ * * Extract the next `len` characters as the original string and push it into the answer vector.
+ * * Move the index past the extracted part and repeat until the end of the encoded string.
  * 
- * Both steps run in linear time with respect to the total number of characters.
+ * Both functions run in linear time with respect to the total number of characters processed.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the sum of lengths of all strings (including delimiters).
- * Space Complexity: O(N) for the encoded string and the decoded vector.
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the delimiters added during encoding).
+ * Space Complexity: O(N) for the encoded string and the vector returned by decode.
  */
 
 #include <iostream>
@@ -41,60 +45,41 @@ using namespace std;
 
 #include <string>
 #include <vector>
-#include <cstddef>   // for size_t
-#include <stdexcept> // for std::invalid_argument
+#include <cstddef>
 
 class Solution {
 public:
     // Encodes a list of strings to a single string.
     std::string encode(const std::vector<std::string>& strs) {
         std::string encoded;
-        // Reserve an approximate size to reduce reallocations.
-        size_t total_len = 0;
-        for (const auto& s : strs) total_len += s.size() + 20; // extra for length+delimiter
-        encoded.reserve(total_len);
-
+        encoded.reserve(strs.size() * 10); // rough reservation, grows as needed
         for (const auto& s : strs) {
-            encoded.append(std::to_string(s.size()));
-            encoded.push_back('#');          // delimiter
-            encoded.append(s);
+            encoded += std::to_string(s.size());
+            encoded += '#';               // delimiter that never appears in the length part
+            encoded += s;
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
     std::vector<std::string> decode(const std::string& s) {
-        std::vector<std::string> result;
-        size_t i = 0;
-        const size_t n = s.size();
+        std::vector<std::string> decoded;
+        std::size_t i = 0;
+        const std::size_t n = s.size();
 
         while (i < n) {
-            // Find delimiter '#'
-            size_t delim = s.find('#', i);
-            if (delim == std::string::npos) {
-                throw std::invalid_argument("Invalid encoded string: missing delimiter");
+            // read length
+            std::size_t len = 0;
+            while (i < n && s[i] != '#') {
+                len = len * 10 + (s[i] - '0');
+                ++i;
             }
+            ++i; // skip the delimiter '#'
 
-            // Extract length
-            std::string len_str = s.substr(i, delim - i);
-            size_t len = 0;
-            // Manual conversion to avoid overflow issues with stoi on huge numbers
-            for (char c : len_str) {
-                if (c < '0' || c > '9')
-                    throw std::invalid_argument("Invalid length field in encoded string");
-                len = len * 10 + (c - '0');
-            }
-
-            // Move index past delimiter
-            i = delim + 1;
-
-            // Extract the original string of length 'len'
-            if (i + len > n) {
-                throw std::invalid_argument("Encoded string is truncated");
-            }
-            result.emplace_back(s.substr(i, len));
+            // extract the string of length 'len'
+            decoded.emplace_back(s.substr(i, len));
             i += len;
         }
-        return result;
+        return decoded;
     }
 };
