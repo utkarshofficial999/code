@@ -7,30 +7,30 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a separator that never appears in the length itself. During decoding we can read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings, including empty strings.
+ * Encode each string by prefixing its length followed by a unique separator (e.g., ‘/’). Knowing the length lets us extract the original string without any ambiguity, even if the string itself contains the separator.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Initialise an empty result string.
- * * For every string `str` in the input vector:
- * - Append `to_string(str.size())` (the length).
- * - Append a delimiter character, e.g. `'/'`.
- * - Append the string `str` itself.
- * * Return the concatenated result.
+ * - Iterate over the input vector.
+ * - For each string `s`, append `to_string(s.size())`, then a separator `'/'`, then the string itself to the result.
+ * - The concatenated result is the encoded single string.
  * 
  * 2. **Decode**
- * * Scan the encoded string from left to right.
- * * For each token:
- * - Read characters until the delimiter `'/'` to obtain the length `len`.
- * - Convert `len` from string to integer.
- * - The next `len` characters form the original string; push it into the answer vector.
+ * - Scan the encoded string from left to right.
+ * - Locate the next separator `'/'`; the substring before it is the length `len`.
+ * - Convert `len` to an integer (`unsigned long long`).
+ * - The next `len` characters form the original string; add it to the output vector.
  * - Move the cursor past those `len` characters and repeat until the end of the encoded string.
  * 
- * 3. The delimiter `'/'` is safe because it never appears inside the numeric length representation.
+ * 3. **Edge Cases**
+ * - Empty input vector → returns an empty string.
+ * - Empty encoded string → returns an empty vector.
+ * - Strings may be empty; they are encoded as `"0/"`.
+ * - Lengths can be larger than 2³¹; we use `unsigned long long` to avoid overflow.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (both encoding and decoding scan each character once).
- * Space Complexity: O(N) for the output string in encode and for the vector of strings in decode.
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times during encode and decode).
+ * Space Complexity: O(N) for the output of both functions (the encoded string or the decoded vector).
  */
 
 #include <iostream>
@@ -52,13 +52,13 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
-                                            [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reserve
+        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0ULL,
+                                            [](unsigned long long sum, const string& s){ return sum + s.size(); })
+                         + strs.size() * 5 ); // rough reservation
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // delimiter between length and content
+            encoded += '/';
             encoded += s;
         }
         return encoded;
@@ -67,20 +67,25 @@ public:
     // Decodes a single string to a list of strings.
     vector<string> decode(const string& s) {
         vector<string> result;
-        size_t i = 0, n = s.size();
+        size_t i = 0;
+        const size_t n = s.size();
 
         while (i < n) {
-            // read length
-            size_t j = i;
-            while (j < n && s[j] != '/') ++j;
-            // j now points to the delimiter
-            string lenStr = s.substr(i, j - i);
-            int len = stoi(lenStr);          // length of the next string
-            i = j + 1;                        // move past delimiter
+            // find the separator that ends the length field
+            size_t slashPos = s.find('/', i);
+            if (slashPos == string::npos) break; // malformed input, stop
 
+            // parse length
+            unsigned long long len = 0;
+            // manual conversion avoids extra substr allocation
+            for (size_t p = i; p < slashPos; ++p) {
+                len = len * 10 + (s[p] - '0');
+            }
+
+            i = slashPos + 1; // start of the actual string
             // extract the string of length 'len'
-            result.emplace_back(s.substr(i, len));
-            i += len;                         // move to the start of the next token
+            result.emplace_back(s.substr(i, static_cast<size_t>(len)));
+            i += static_cast<size_t>(len);
         }
         return result;
     }
