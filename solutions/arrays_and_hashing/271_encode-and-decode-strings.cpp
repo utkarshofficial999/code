@@ -7,25 +7,29 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string with its length followed by a special separator (e.g., ‘/’).
- * Because the length tells us exactly how many characters belong to the next string, the original strings can contain any character (including the separator) without ambiguity.
+ * Encode each string by prefixing it with its length and a unique separator (e.g., ‘#’).
+ * During decoding we can read the length up to the separator, then extract exactly that many characters – this works for any possible characters inside the original strings.
  *
  * --- Approach ---
  * 1. **Encode**
- * * For every string `s` in the input vector, append `to_string(s.size())`, then a delimiter `'/'`, then the string itself.
- * * Concatenate all such blocks into one result string and return it.
+ * * Initialise an empty `std::string ans`.
+ * * For every string `s` in the input vector:
+ * * Append `std::to_string(s.size())`, then a separator `'#'`, then the string `s` itself.
+ * * Return the concatenated result.
  * 
  * 2. **Decode**
  * * Scan the encoded string from left to right.
- * * Read characters until the delimiter `'/'` – this substring is the length `len` of the next original string.
- * * Convert `len` to an integer, then take the next `len` characters as the original string and store it.
- * * Continue until the whole encoded string is processed.
+ * * For each token:
+ * * Read characters until `'#'` – this substring is the length `len`.
+ * * Convert `len` to an integer.
+ * * Take the next `len` characters as the original string and push it into the answer vector.
+ * * Move the cursor past those `len` characters and repeat until the end of the encoded string.
  * 
- * Both functions run in linear time with respect to the total number of characters and use only O(1) extra auxiliary space besides the output containers.
+ * 3. The separator `'#'` is safe because it never appears in the length part (the length is a decimal integer). The actual strings may contain `'#'`, but they are read based on the known length, so no ambiguity arises.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined.
- * Space Complexity: O(N) for the output (the encoded string or the decoded vector). No additional asymptotic space is used.
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times).
+ * Space Complexity: O(N) for the encoded string and the decoded vector (output space).
  */
 
 #include <iostream>
@@ -48,12 +52,12 @@ public:
     string encode(const vector<string>& strs) {
         string encoded;
         encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
-                                            [](long long sum, const string& s){ return sum + s.size(); })
+                                           [](long long sum, const string& s){ return sum + s.size(); })
                          + strs.size()*5 ); // rough reservation
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // delimiter separating length and content
+            encoded += '#';          // separator between length and content
             encoded += s;
         }
         return encoded;
@@ -61,23 +65,22 @@ public:
 
     // Decodes a single string to a list of strings.
     vector<string> decode(const string& s) {
-        vector<string> result;
+        vector<string> decoded;
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // find delimiter '/'
-            size_t slashPos = s.find('/', i);
-            // slashPos must exist in a valid encoding
-            if (slashPos == string::npos) break; // malformed input, safety guard
+            // read length
+            size_t j = i;
+            while (j < n && s[j] != '#') ++j;
+            // j now points to the separator
+            string lenStr = s.substr(i, j - i);
+            size_t len = stoull(lenStr);   // length of the next word
+            i = j + 1;                      // move past '#'
 
-            // length of the next string
-            size_t len = stoull(s.substr(i, slashPos - i));
-            i = slashPos + 1; // move past '/'
-
-            // extract the string of length 'len'
-            result.emplace_back(s.substr(i, len));
-            i += len; // move to the start of the next length field
+            // extract the word of length 'len'
+            decoded.emplace_back(s.substr(i, len));
+            i += len;                       // move to the start of next length field
         }
-        return result;
+        return decoded;
     }
 };
