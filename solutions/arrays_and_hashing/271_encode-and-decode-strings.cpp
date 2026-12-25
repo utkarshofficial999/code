@@ -7,25 +7,26 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing its length and a special separator (e.g., ‘/’). Because the length is known, the decoder can read exactly that many characters, making the process independent of the string’s content (including any possible separator characters).
+ * Encode each original string by prefixing it with its length and a special separator (e.g., ‘/’).
+ * During decoding we can read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings, including the separator itself.
  *
  * --- Approach ---
  * 1. **Encode**
  * * Iterate over the input vector `strs`.
- * * For each string `s`, append `to_string(s.size())`, then a single separator `'/'`, then `s` itself to a result string.
- * * Return the concatenated result.
+ * * For each string `s`, append `to_string(s.size())`, then a delimiter `'/'`, then `s` itself to the result string.
+ * * The delimiter is guaranteed to appear **after** the length, so the length can be parsed unambiguously.
  * 
  * 2. **Decode**
- * * Scan the encoded string from left to right.
- * * For each segment, read characters until the separator `'/'` to obtain the length `len`.
- * * Convert `len` to an integer, then extract the next `len` characters as the original string.
- * * Append the extracted string to the output vector and continue until the whole encoded string is processed.
+ * * Scan the encoded string `s` from left to right.
+ * * For each token, read characters until the delimiter `'/'` to obtain the length `len`.
+ * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
+ * * Move the cursor past the extracted substring and repeat until the whole encoded string is consumed.
  * 
- * Both steps run in linear time with respect to the total number of characters.
+ * 3. The algorithm works for empty strings (`len = 0`) and for strings containing any characters, because the delimiter is never part of the length field.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
- * Space Complexity: O(N) for the encoded string and the decoded vector (output).
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (each character is visited a constant number of times).
+ * Space Complexity: O(N) for the output of encode and for the vector returned by decode (the algorithm uses only a few extra variables besides the required output).
  */
 
 #include <iostream>
@@ -47,10 +48,14 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve(strs.size() * 10); // rough reservation to reduce reallocations
+        // Reserve approximate size to avoid many reallocations
+        size_t total = 0;
+        for (const auto& s : strs) total += s.size() + 10; // extra for length and delimiter
+        encoded.reserve(total);
+
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // separator that never appears in the length field
+            encoded += '/';          // delimiter separating length and content
             encoded += s;
         }
         return encoded;
@@ -63,27 +68,24 @@ public:
         const size_t n = s.size();
 
         while (i < n) {
-            // Find the separator to get the length substring
+            // Find delimiter to extract length
             size_t slashPos = s.find('/', i);
             // Defensive check – should never happen for a valid encoding
             if (slashPos == string::npos) break;
 
-            // Extract length
+            // Parse length
             size_t len = 0;
-            // Manual conversion avoids extra string allocation
+            // manual conversion avoids extra string allocation
             for (size_t j = i; j < slashPos; ++j) {
                 len = len * 10 + (s[j] - '0');
             }
 
-            // Move index past the separator
-            i = slashPos + 1;
+            // Extract the original string
+            size_t start = slashPos + 1;
+            result.emplace_back(s.substr(start, len));
 
-            // Extract the actual string of length 'len'
-            string cur = s.substr(i, len);
-            result.push_back(std::move(cur));
-
-            // Advance i past the extracted string
-            i += len;
+            // Move cursor to the next encoded segment
+            i = start + len;
         }
         return result;
     }
