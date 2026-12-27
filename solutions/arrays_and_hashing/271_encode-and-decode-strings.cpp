@@ -7,27 +7,29 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’).
+ * Encode each string by prefixing it with its length and a special separator.
  * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings.
  *
  * --- Approach ---
- * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `s` append `to_string(s.size())`, then a delimiter `'/'`, then `s` itself to the result string.
- * * The delimiter is guaranteed not to be part of the length representation, so the format is unambiguous.
+ * 1. **Encoding**
+ * * For every string `str` in the input vector, append `len(str)` (as decimal), a delimiter `'/'`, and then `str` itself to the result string.
+ * * The delimiter is safe because the length part contains only digits, never `'/'`.
  * 
- * 2. **Decode**
+ * 2. **Decoding**
  * * Scan the encoded string from left to right.
- * * Locate the next delimiter `'/'` to obtain the length of the next original string.
- * * Convert the length substring to an integer `len`.
- * * The original string occupies the next `len` characters; extract it and push it into the answer vector.
- * * Move the cursor past the extracted part and repeat until the whole encoded string is processed.
+ * * Locate the next delimiter `'/'`; the substring before it is the length `L`.
+ * * Convert `L` to an integer (`long long` to avoid overflow).
+ * * The next `L` characters form the original string – push it into the answer vector.
+ * * Move the cursor past those `L` characters and repeat until the end of the encoded string.
  * 
- * 3. The algorithm works for empty input, empty strings, and strings containing any characters (including the delimiter) because the delimiter only separates the length field, not the payload.
+ * 3. **Edge Cases**
+ * * Empty input vector → encoded string is empty, decoding returns an empty vector.
+ * * Empty strings inside the vector are encoded as `"0/"` and decoded correctly.
+ * * All characters (including `'/'`) are allowed inside the original strings because we rely on the length prefix, not on escaping the delimiter.
  *
  * --- Complexity ---
- * Time Complexity:  O(total_chars) – each character of the input appears a constant number of times in encoding/decoding.
- * Space Complexity: O(total_chars) – the encoded string and the output vector together store all characters.
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times).
+ * Space Complexity: O(N) for the encoded string and the decoded vector (output size).
  */
 
 #include <iostream>
@@ -49,10 +51,13 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve(strs.size() * 10); // rough reservation
+        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
+                                            [](long long sum, const string& s){ return sum + s.size(); })
+                         + strs.size()*5 ); // rough reserve
+
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // delimiter between length and content
+            encoded += '/';
             encoded += s;
         }
         return encoded;
@@ -62,24 +67,20 @@ public:
     vector<string> decode(const string& s) {
         vector<string> result;
         size_t i = 0, n = s.size();
+
         while (i < n) {
-            // find delimiter that ends the length field
+            // find delimiter '/'
             size_t slashPos = s.find('/', i);
             // safety check (should never happen for a valid encoding)
             if (slashPos == string::npos) break;
 
-            // parse length
-            size_t len = 0;
-            for (size_t j = i; j < slashPos; ++j) {
-                len = len * 10 + (s[j] - '0');
-            }
+            // length of the next string
+            long long len = stoll(s.substr(i, slashPos - i));
+            i = slashPos + 1; // move past '/'
 
-            // extract the original string
-            size_t start = slashPos + 1;
-            result.emplace_back(s.substr(start, len));
-
-            // move cursor to the start of the next length field
-            i = start + len;
+            // extract the string of length 'len'
+            result.emplace_back(s.substr(i, (size_t)len));
+            i += (size_t)len;
         }
         return result;
     }
