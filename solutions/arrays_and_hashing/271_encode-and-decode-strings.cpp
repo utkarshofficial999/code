@@ -7,26 +7,28 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘#’). During decoding we read the length, skip the separator, and extract exactly that many characters. Because the length is known, any character (including the separator) inside the original string is safe.
+ * Encode each string with its length followed by a special separator (e.g., ‘/’).
+ * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any characters inside the original strings, including the separator itself.
  *
  * --- Approach ---
  * 1. **Encode**
  * * Iterate over the input vector `strs`.
- * * For each string `s`, append `to_string(s.size())`, then a separator `'#'`, then `s` itself to the result string.
- * * Return the concatenated result.
+ * * For each string `s`, append `to_string(s.size())`, then a single delimiter `'/'`, then `s` itself to the result string.
+ * * The delimiter is guaranteed to appear **after** the length, so the length can be parsed unambiguously.
  * 
  * 2. **Decode**
  * * Scan the encoded string `s` from left to right.
- * * Read characters until the separator `'#'` to obtain the length `len`.
- * * Convert `len` to an integer, then take the next `len` characters as the original string.
- * * Append the extracted string to the answer vector and continue from the position after those `len` characters.
- * * Stop when the whole encoded string has been processed.
+ * * For each token:
+ * * Read characters until `'/'` to obtain the length `len`.
+ * * Convert the collected digits to an integer.
+ * * The next `len` characters form the original string – copy them into the answer vector.
+ * * Move the cursor past those `len` characters and repeat until the end of `s`.
  * 
- * Both operations run in linear time with respect to the total number of characters.
+ * 3. Return the reconstructed vector.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (both for encoding and decoding).
- * Space Complexity: O(N) for the output (encoded string or decoded vector). The algorithm uses only O(1) auxiliary space besides the output.
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (each character is processed a constant number of times).
+ * Space Complexity: O(N) for the encoded string and the output vector (no extra auxiliary structures beyond the output).
  */
 
 #include <iostream>
@@ -48,13 +50,13 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve( (size_t) accumulate(strs.begin(), strs.end(), 0LL,
+        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
                                             [](long long sum, const string& s){ return sum + s.size(); })
                          + strs.size()*5 ); // rough reserve
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '#';          // separator that never appears in the length part
+            encoded += '/';
             encoded += s;
         }
         return encoded;
@@ -68,13 +70,17 @@ public:
         while (i < n) {
             // read length
             size_t j = i;
-            while (j < n && s[j] != '#') ++j;
-            // j now points to the separator
-            string lenStr = s.substr(i, j - i);
-            size_t len = stoull(lenStr);   // length of the next string
-            i = j + 1;                     // position of the first character of the string
-            result.emplace_back(s.substr(i, len));
-            i += len;                      // move to the start of the next length field
+            while (j < n && s[j] != '/') ++j;
+            // j now points to the delimiter
+            long long len = 0;
+            for (size_t k = i; k < j; ++k) {
+                len = len * 10 + (s[k] - '0');
+            }
+            // move past delimiter
+            i = j + 1;
+            // extract the string of length 'len'
+            result.emplace_back(s.substr(i, (size_t)len));
+            i += (size_t)len;
         }
         return result;
     }
