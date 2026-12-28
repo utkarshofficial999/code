@@ -7,25 +7,26 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a delimiter that never appears in the length itself (e.g., ‘#’). While decoding we read the length, skip the delimiter, and extract exactly that many characters – this works for any possible characters inside the original strings, including the delimiter itself.
+ * Encode each string by prefixing it with its length and a special separator.
+ * During decoding we can read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `s` append `to_string(s.size())`, then a single character delimiter `'#'`, then the string `s` itself to the result.
- * * The concatenated result is returned.
+ * * For every string `str` in the input vector, append `to_string(str.size())`, a delimiter (choose `'/'` which never appears in the numeric length), and then `str` itself to the result string.
+ * * The concatenation of all such blocks yields the encoded representation.
  * 
  * 2. **Decode**
- * * Scan the encoded string `s` from left to right.
- * * For each token, read characters until the delimiter `'#'` to obtain the length `len`.
- * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
- * * Continue until the whole encoded string is processed.
+ * * Scan the encoded string from left to right.
+ * * Locate the next delimiter `'/'` to obtain the length of the upcoming original string.
+ * * Convert the substring before the delimiter to an integer `len`.
+ * * The original string occupies the next `len` characters after the delimiter; extract it and push it into the answer vector.
+ * * Move the scanning pointer past the extracted block and repeat until the end of the encoded string.
  * 
- * Both steps run in linear time with respect to the total number of characters.
+ * Both operations run in linear time with respect to the total number of characters processed.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (including the added length fields).
- * Space Complexity: O(N) for the encoded string and the output vector during decoding.
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (including the added length fields).
+ * Space Complexity: O(N) for the output of encode and for the vector returned by decode (the algorithm itself uses only O(1) auxiliary space).
  */
 
 #include <iostream>
@@ -47,10 +48,13 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve(strs.size() * 10); // rough reservation
+        encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
+                                            [](long long sum, const string& s){ return sum + s.size(); })
+                         + strs.size()*5 ); // rough reservation
+
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '#';          // delimiter separating length and content
+            encoded += '/';          // delimiter separating length and content
             encoded += s;
         }
         return encoded;
@@ -59,22 +63,23 @@ public:
     // Decodes a single string to a list of strings.
     vector<string> decode(const string& s) {
         vector<string> result;
-        size_t i = 0;
-        while (i < s.size()) {
-            // find delimiter '#'
-            size_t delimPos = s.find('#', i);
+        size_t i = 0, n = s.size();
+
+        while (i < n) {
+            // find delimiter '/'
+            size_t slashPos = s.find('/', i);
             // safety check – malformed input should not happen in LeetCode tests
-            if (delimPos == string::npos) break;
-            // length substring [i, delimPos)
-            size_t len = 0;
-            for (size_t j = i; j < delimPos; ++j) {
-                len = len * 10 + (s[j] - '0');
-            }
-            // move i to the start of the actual string content
-            i = delimPos + 1;
-            // extract the original string of length 'len'
-            result.emplace_back(s.substr(i, len));
-            i += len;
+            if (slashPos == string::npos) break;
+
+            // length of the next original string
+            size_t len = stoull(s.substr(i, slashPos - i));
+
+            // extract the string of length 'len' after the delimiter
+            size_t start = slashPos + 1;
+            result.emplace_back(s.substr(start, len));
+
+            // move index to the start of the next block
+            i = start + len;
         }
         return result;
     }
