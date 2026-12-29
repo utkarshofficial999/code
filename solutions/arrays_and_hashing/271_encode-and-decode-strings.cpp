@@ -7,28 +7,27 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’). Because the length is known, the original string can be recovered unambiguously even if it contains the separator character.
+ * Encode each string by prefixing its length and a special separator (e.g., ‘/’).
+ * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any characters inside the original strings, including the separator itself.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Initialise an empty result string.
- * * For every string `s` in the input vector, append `to_string(s.size())`, then a single separator `'/'`, then the string `s` itself.
- * * Return the concatenated result.
+ * * Iterate over the input vector `strs`.
+ * * For each string `s` append `to_string(s.size())`, then a delimiter `'/'`, then `s` itself to the result string.
+ * * The delimiter is guaranteed to appear **after** the length, so the length can be parsed unambiguously.
  * 
  * 2. **Decode**
- * * Scan the encoded string from left to right.
- * * For each segment, read characters until the separator `'/'` – this gives the length `len` of the next original string.
- * * Convert `len` from decimal to an integer, then take the next `len` characters as the original string and push it into the answer vector.
- * * Move the cursor past the extracted part and repeat until the whole encoded string is processed.
+ * * Scan the encoded string `s` from left to right.
+ * * For each token, read characters until `'/'` – this substring is the decimal representation of the next string’s length.
+ * * Convert it to an integer `len`.
+ * * The next `len` characters after the delimiter form the original string; push it into the answer vector.
+ * * Move the cursor past those `len` characters and repeat until the end of the encoded string.
  * 
- * 3. **Edge Cases**
- * * Empty input vector → encode returns an empty string; decode of an empty string returns an empty vector.
- * * Empty strings inside the vector are handled because their length is `0` (`"0/"`).
- * * All characters (including `'/'`) are allowed inside the original strings because the length tells us exactly where each string ends.
+ * 3. Handle corner cases: empty input vector → empty encoded string; empty strings inside the vector are encoded as `0/` and decoded correctly.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times during encoding and decoding).
- * Space Complexity: O(N) for the output string in encode and for the resulting vector in decode.
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (both encode and decode scan each character once).
+ * Space Complexity: O(N) for the encoded string and the vector returned by decode.
  */
 
 #include <iostream>
@@ -68,23 +67,24 @@ public:
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // find the separator '/'
+            // find delimiter '/'
             size_t slashPos = s.find('/', i);
-            // slashPos must exist in a valid encoding
-            if (slashPos == string::npos) break; // malformed input, stop
+            // It must exist in a valid encoding
+            if (slashPos == string::npos) break; // malformed input, but we stop gracefully
 
-            // length of the next string
+            // length substring [i, slashPos)
             size_t len = 0;
-            // convert substring [i, slashPos) to integer
+            // manual conversion to avoid extra string allocation
             for (size_t j = i; j < slashPos; ++j) {
                 len = len * 10 + (s[j] - '0');
             }
 
-            // extract the actual string
+            // extract the actual string of length 'len'
             size_t start = slashPos + 1;
-            result.emplace_back(s.substr(start, len));
+            string token = s.substr(start, len);
+            result.push_back(std::move(token));
 
-            // move cursor to the next encoded block
+            // move cursor past the extracted token
             i = start + len;
         }
         return result;
