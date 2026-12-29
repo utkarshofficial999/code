@@ -7,27 +7,28 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing its length and a special separator (e.g., ‘/’).
- * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any characters inside the original strings, including the separator itself.
+ * Encode each string by prefixing it with its length and a special separator that never appears in the length itself. During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any characters (including the separator) inside the original strings.
  *
  * --- Approach ---
  * 1. **Encode**
  * * Iterate over the input vector `strs`.
- * * For each string `s` append `to_string(s.size())`, then a delimiter `'/'`, then `s` itself to the result string.
- * * The delimiter is guaranteed to appear **after** the length, so the length can be parsed unambiguously.
+ * * For each string `s`, append `to_string(s.size())`, a delimiter (e.g., `'#'`), and then `s` itself to the result string.
+ * * The delimiter is chosen because it never occurs in the numeric length representation, guaranteeing an unambiguous split.
  * 
  * 2. **Decode**
- * * Scan the encoded string `s` from left to right.
- * * For each token, read characters until `'/'` – this substring is the decimal representation of the next string’s length.
- * * Convert it to an integer `len`.
- * * The next `len` characters after the delimiter form the original string; push it into the answer vector.
- * * Move the cursor past those `len` characters and repeat until the end of the encoded string.
+ * * Scan the encoded string from left to right.
+ * * For each segment, read characters until the delimiter `'#'` – this substring is the length `len`.
+ * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
+ * * Move the cursor past the extracted string and repeat until the whole encoded string is processed.
  * 
- * 3. Handle corner cases: empty input vector → empty encoded string; empty strings inside the vector are encoded as `0/` and decoded correctly.
+ * 3. **Edge Cases**
+ * * Empty input vector → returns empty string.
+ * * Empty strings inside the vector → encoded as `"0#"` and correctly decoded.
+ * * Strings containing any characters (including `'#'`) are safe because the delimiter is only examined **after** the length field.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters across all strings (both encode and decode scan each character once).
- * Space Complexity: O(N) for the encoded string and the vector returned by decode.
+ * Time Complexity:  O(N) where N is the total number of characters across all strings (each character is visited a constant number of times during encoding and decoding).
+ * Space Complexity: O(N) for the encoded string and the vector produced by decoding (output space does not count as extra auxiliary space).
  */
 
 #include <iostream>
@@ -55,37 +56,29 @@ public:
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';
+            encoded += '#';          // delimiter
             encoded += s;
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
-    vector<string> decode(const string& s) {
+    vector<string> decode(const string& data) {
         vector<string> result;
-        size_t i = 0, n = s.size();
+        size_t i = 0, n = data.size();
 
         while (i < n) {
-            // find delimiter '/'
-            size_t slashPos = s.find('/', i);
-            // It must exist in a valid encoding
-            if (slashPos == string::npos) break; // malformed input, but we stop gracefully
-
-            // length substring [i, slashPos)
-            size_t len = 0;
-            // manual conversion to avoid extra string allocation
-            for (size_t j = i; j < slashPos; ++j) {
-                len = len * 10 + (s[j] - '0');
-            }
-
-            // extract the actual string of length 'len'
-            size_t start = slashPos + 1;
-            string token = s.substr(start, len);
-            result.push_back(std::move(token));
-
-            // move cursor past the extracted token
-            i = start + len;
+            // find delimiter '#'
+            size_t j = i;
+            while (j < n && data[j] != '#') ++j;
+            // length substring is [i, j)
+            string lenStr = data.substr(i, j - i);
+            int len = stoi(lenStr);
+            // move past '#'
+            i = j + 1;
+            // extract the original string of length 'len'
+            result.emplace_back(data.substr(i, len));
+            i += len;
         }
         return result;
     }
