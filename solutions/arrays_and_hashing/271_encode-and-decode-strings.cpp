@@ -7,27 +7,27 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’).
- * During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any characters inside the original strings, including the separator itself.
+ * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’). Because the length tells us exactly how many characters belong to the original string, the separator can never be ambiguous, even if the original string itself contains ‘/’.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Iterate over the input vector `strs`.
- * * For each string `s` append `to_string(s.size())`, a separator `'/'`, and the string itself to the result.
- * * The concatenated result is the encoded single string.
+ * * For every string `str` in the input vector:
+ * – Compute its length `len`.
+ * – Append `len`, a separator `'/'`, and then `str` to the result string.
+ * * The concatenation of all such blocks is the encoded representation.
  * 
  * 2. **Decode**
  * * Scan the encoded string from left to right.
- * * Locate the next separator `'/'` to obtain the decimal length `len`.
- * * Convert the substring before the separator to an integer (`unsigned long long`).
- * * The next `len` characters form the original string – push it to the answer vector.
- * * Move the cursor past the extracted part and repeat until the whole encoded string is processed.
+ * * Read characters until the separator `'/'` to obtain the length `len` of the next original string.
+ * * Convert the collected digits to an integer.
+ * * Extract the next `len` characters as the original string and push it into the answer vector.
+ * * Continue until the whole encoded string is processed.
  * 
- * 3. Use `size_t` / `unsigned long long` for lengths to avoid overflow even for very long strings.
+ * 3. The algorithm works for empty strings (length = 0) and for any characters inside the original strings because the separator is only interpreted **after** the length field.
  *
  * --- Complexity ---
- * Time Complexity:  
- * Space Complexity: 
+ * Time Complexity:  O(N) where N is the total number of characters in all strings combined (both encoding and decoding scan each character once).
+ * Space Complexity: O(N) for the output string (encoding) or the output vector (decoding). No extra auxiliary space proportional to N is used besides the result.
  */
 
 #include <iostream>
@@ -44,7 +44,7 @@ using namespace std;
 #include <string>
 #include <vector>
 #include <cstddef>   // for size_t
-#include <cstdlib>   // for stoull
+#include <cstdlib>   // for std::stoll
 #include <stdexcept>
 
 class Solution {
@@ -52,10 +52,14 @@ public:
     // Encodes a list of strings to a single string.
     std::string encode(const std::vector<std::string>& strs) {
         std::string encoded;
-        encoded.reserve( /* rough reservation */ 0 );
+        // Reserve an estimate to reduce reallocations (optional)
+        size_t total_len = 0;
+        for (const auto& s : strs) total_len += s.size() + 20; // extra for length and '/'
+        encoded.reserve(total_len);
+
         for (const auto& s : strs) {
             encoded += std::to_string(s.size());
-            encoded += '/';               // separator that never appears in the length field
+            encoded += '/';
             encoded += s;
         }
         return encoded;
@@ -64,32 +68,29 @@ public:
     // Decodes a single string to a list of strings.
     std::vector<std::string> decode(const std::string& s) {
         std::vector<std::string> result;
-        std::size_t i = 0;
-        const std::size_t n = s.size();
+        size_t i = 0;
+        const size_t n = s.size();
 
         while (i < n) {
-            // find the separator that ends the length field
-            std::size_t sep = i;
-            while (sep < n && s[sep] != '/') ++sep;
-            if (sep == n) throw std::invalid_argument("Malformed encoded string");
+            // read length
+            size_t j = i;
+            while (j < n && s[j] != '/') ++j;
+            if (j == n) throw std::invalid_argument("Invalid encoded string");
 
-            // length of the next original string
-            unsigned long long len = 0;
-            // manual conversion avoids extra string allocation
-            for (std::size_t p = i; p < sep; ++p) {
-                char c = s[p];
-                if (c < '0' || c > '9')
-                    throw std::invalid_argument("Non‑digit in length field");
-                len = len * 10 + (c - '0');
-            }
+            // substring [i, j) holds the length in decimal
+            std::string len_str = s.substr(i, j - i);
+            // use stoll to safely handle large lengths
+            long long len = std::stoll(len_str);
+            if (len < 0) throw std::invalid_argument("Negative length in encoded string");
 
-            // extract the string of length 'len'
-            std::size_t start = sep + 1;               // first character after '/'
-            std::size_t end   = start + static_cast<std::size_t>(len);
-            if (end > n) throw std::invalid_argument("Length exceeds encoded string size");
+            i = j + 1; // move past '/'
 
-            result.emplace_back(s.substr(start, static_cast<std::size_t>(len)));
-            i = end;                                   // move to the next encoded block
+            // extract the original string of length 'len'
+            if (i + static_cast<size_t>(len) > n)
+                throw std::invalid_argument("Encoded string truncated");
+
+            result.emplace_back(s.substr(i, static_cast<size_t>(len)));
+            i += static_cast<size_t>(len);
         }
         return result;
     }
