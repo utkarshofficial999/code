@@ -7,27 +7,29 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a special separator (e.g., ‘/’). Because the length tells us exactly how many characters belong to the original string, the separator can never be ambiguous, even if the original string itself contains ‘/’.
+ * Encode each string with its length followed by a delimiter that never appears in the length itself.
+ * During decoding we read the length, skip the delimiter, and extract exactly that many characters – this works even if the original strings contain any characters (including the delimiter).
  *
  * --- Approach ---
- * 1. **Encode**
- * * For every string `str` in the input vector:
- * – Compute its length `len`.
- * – Append `len`, a separator `'/'`, and then `str` to the result string.
- * * The concatenation of all such blocks is the encoded representation.
+ * 1. **Encoding**
+ * * For every string `s` in the input vector, append `to_string(s.size())`, a special separator (e.g., '`/`'), and then `s` itself to the result string.
+ * * The separator is safe because the length is represented only by digits, never the separator.
  * 
- * 2. **Decode**
+ * 2. **Decoding**
  * * Scan the encoded string from left to right.
- * * Read characters until the separator `'/'` to obtain the length `len` of the next original string.
- * * Convert the collected digits to an integer.
- * * Extract the next `len` characters as the original string and push it into the answer vector.
- * * Continue until the whole encoded string is processed.
+ * * Locate the next separator '`/`' – the substring before it is the length `len`.
+ * * Convert `len` to an integer (`stoll` to avoid overflow).
+ * * The next `len` characters form the original string; push it into the answer vector.
+ * * Move the cursor past those `len` characters and repeat until the whole encoded string is processed.
  * 
- * 3. The algorithm works for empty strings (length = 0) and for any characters inside the original strings because the separator is only interpreted **after** the length field.
+ * 3. **Edge Cases**
+ * * Empty input list → encode returns an empty string; decode of an empty string returns an empty vector.
+ * * Empty strings inside the list are handled naturally because their length is `0`.
+ * * Very long strings are supported because we use `size_t`/`long long` for lengths and never copy more than necessary.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the total number of characters in all strings combined (both encoding and decoding scan each character once).
- * Space Complexity: O(N) for the output string (encoding) or the output vector (decoding). No extra auxiliary space proportional to N is used besides the result.
+ * Time Complexity:  O(total_characters) – each character of the original data is visited a constant number of times during encoding and decoding.
+ * Space Complexity: O(total_characters) – the encoded string stores all characters plus a small overhead for the length fields.
  */
 
 #include <iostream>
@@ -41,57 +43,41 @@
 #include <cmath>
 using namespace std;
 
-#include <string>
-#include <vector>
-#include <cstddef>   // for size_t
-#include <cstdlib>   // for std::stoll
-#include <stdexcept>
+#include <bits/stdc++.h>
+using namespace std;
 
 class Solution {
 public:
-    // Encodes a list of strings to a single string.
-    std::string encode(const std::vector<std::string>& strs) {
-        std::string encoded;
-        // Reserve an estimate to reduce reallocations (optional)
-        size_t total_len = 0;
-        for (const auto& s : strs) total_len += s.size() + 20; // extra for length and '/'
-        encoded.reserve(total_len);
+    // Encode a list of strings to a single string.
+    string encode(const vector<string>& strs) {
+        string encoded;
+        encoded.reserve( // reserve a reasonable amount to avoid many reallocations
+            accumulate(strs.begin(), strs.end(), 0LL,
+                       [](long long sum, const string& s) { return sum + s.size() + 20; })
+        );
 
-        for (const auto& s : strs) {
-            encoded += std::to_string(s.size());
-            encoded += '/';
+        for (const string& s : strs) {
+            encoded += to_string(s.size());
+            encoded += '/';               // delimiter between length and content
             encoded += s;
         }
         return encoded;
     }
 
-    // Decodes a single string to a list of strings.
-    std::vector<std::string> decode(const std::string& s) {
-        std::vector<std::string> result;
-        size_t i = 0;
-        const size_t n = s.size();
+    // Decode a single string back to a list of strings.
+    vector<string> decode(const string& s) {
+        vector<string> decoded;
+        size_t i = 0, n = s.size();
 
         while (i < n) {
-            // read length
-            size_t j = i;
-            while (j < n && s[j] != '/') ++j;
-            if (j == n) throw std::invalid_argument("Invalid encoded string");
-
-            // substring [i, j) holds the length in decimal
-            std::string len_str = s.substr(i, j - i);
-            // use stoll to safely handle large lengths
-            long long len = std::stoll(len_str);
-            if (len < 0) throw std::invalid_argument("Negative length in encoded string");
-
-            i = j + 1; // move past '/'
-
-            // extract the original string of length 'len'
-            if (i + static_cast<size_t>(len) > n)
-                throw std::invalid_argument("Encoded string truncated");
-
-            result.emplace_back(s.substr(i, static_cast<size_t>(len)));
-            i += static_cast<size_t>(len);
+            // find the delimiter that ends the length field
+            size_t delim = s.find('/', i);
+            // length field must exist; if not, the input is malformed (LeetCode guarantees well‑formed)
+            long long len = stoll(s.substr(i, delim - i));
+            i = delim + 1;                // position of the first character of the actual string
+            decoded.emplace_back(s.substr(i, static_cast<size_t>(len)));
+            i += static_cast<size_t>(len); // move to the start of the next length field
         }
-        return result;
+        return decoded;
     }
 };
