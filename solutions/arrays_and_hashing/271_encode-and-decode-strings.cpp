@@ -7,27 +7,26 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing its length followed by a special separator (e.g., ‘#’).
- * During decoding we read the length up to the separator, then take exactly that many characters as the original string.
- * Because the length is explicit, any character (including the separator) can safely appear inside the original strings.
+ * Encode each string by prefixing its length and a special separator (e.g., ‘/’). While decoding we read the length, skip the separator, and extract exactly that many characters. Because the length tells us where a string ends, the actual content can contain any character, including the separator itself.
  *
  * --- Approach ---
  * 1. **Encode**
  * * Iterate over the input vector `strs`.
- * * For each string `s`, append `to_string(s.size())`, then a delimiter `'#'`, then `s` itself to the result string.
+ * * For each string `s`, append `to_string(s.size())`, then a delimiter `'/'`, then `s` itself to the result string.
  * * Return the concatenated result.
  * 
  * 2. **Decode**
- * * Scan the encoded string `s` from left to right.
- * * For each token, read characters until the delimiter `'#'` to obtain the length `len`.
- * * Convert `len` to an integer, then extract the next `len` characters as the original string and push it into the answer vector.
- * * Continue until the whole encoded string is processed.
+ * * Scan the encoded string from left to right.
+ * * For each segment, read characters until the delimiter `'/'` to obtain the length `len`.
+ * * Convert `len` to an integer (`size_t`).
+ * * The next `len` characters form the original string; push it into the answer vector.
+ * * Move the cursor past the extracted string and repeat until the end of the encoded string.
  * 
- * 3. The delimiter `'#'` is safe because it never appears in the numeric length prefix, and the length tells us exactly how many characters belong to the original string, regardless of its content.
+ * 3. Use `size_t` (or `uint64_t`) for lengths to avoid overflow on very long strings.
  *
  * --- Complexity ---
- * Time Complexity:  O(total_characters) – each character of the input and the encoded string is visited a constant number of times.
- * Space Complexity: O(total_characters) – the encoded string stores all characters plus a small overhead for the length prefixes.
+ * Time Complexity:  O(total_characters) – each character of the input is processed a constant number of times during encoding and decoding.
+ * Space Complexity: O(total_characters) – the encoded string stores all characters plus a small constant‑size prefix for each original string.
  */
 
 #include <iostream>
@@ -49,30 +48,40 @@ public:
     // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
-        encoded.reserve(strs.size() * 10); // rough reservation to reduce reallocations
+        // Reserve approximate size to reduce reallocations
+        size_t total_len = 0;
+        for (const auto& s : strs) total_len += s.size() + 20; // extra for length and delimiter
+        encoded.reserve(total_len);
+
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '#';          // delimiter separating length and content
+            encoded += '/';          // delimiter separating length and content
             encoded += s;
         }
         return encoded;
     }
 
     // Decodes a single string to a list of strings.
-    vector<string> decode(const string& s) {
-        vector<string> decoded;
-        size_t i = 0, n = s.size();
+    vector<string> decode(const string& data) {
+        vector<string> result;
+        size_t i = 0, n = data.size();
+
         while (i < n) {
             // read length
             size_t j = i;
-            while (j < n && s[j] != '#') ++j;
-            // j now points to the delimiter
-            string lenStr = s.substr(i, j - i);
-            size_t len = stoull(lenStr);   // safe for large lengths
-            i = j + 1;                     // move past '#'
-            decoded.emplace_back(s.substr(i, len));
-            i += len;                      // move to the start of next length field
+            while (j < n && data[j] != '/') ++j;
+            // j now points to delimiter; substring [i, j) is the length
+            size_t len = 0;
+            // manual conversion to avoid stoi overhead and handle large numbers
+            for (size_t k = i; k < j; ++k) {
+                len = len * 10 + (data[k] - '0');
+            }
+            // move past delimiter
+            i = j + 1;
+            // extract the string of length 'len'
+            result.emplace_back(data.substr(i, len));
+            i += len; // advance to next encoded block
         }
-        return decoded;
+        return result;
     }
 };
