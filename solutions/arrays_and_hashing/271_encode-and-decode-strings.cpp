@@ -7,25 +7,25 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a separator that never appears in the length representation (e.g., ‘#’). While decoding we can read the length up to the separator, then extract exactly that many characters – this works for any possible characters inside the original strings, including empty strings.
+ * Encode each string by prefixing it with its length and a separator that never appears in the length representation (e.g., ‘/’). During decoding we read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings.
  *
  * --- Approach ---
  * 1. **Encode**
  * * Iterate over the input vector `strs`.
- * * For each string `t`, append `to_string(t.size())`, then a delimiter `'#'`, then `t` itself to the result string.
+ * * For each string `s`, append `to_string(s.size())`, then a single separator `'/'`, then `s` itself to the result string.
  * * The concatenated result is returned.
  * 
  * 2. **Decode**
- * * Scan the encoded string `s` from left to right.
- * * For each segment, read characters until the delimiter `'#'` to obtain the length `len`.
+ * * Scan the encoded string from left to right.
+ * * For each token, read characters until the separator `'/'` to obtain the length `len`.
  * * Convert `len` to an integer, then take the next `len` characters as the original string and push it into the answer vector.
- * * Move the cursor past the extracted part and repeat until the end of `s`.
+ * * Continue until the whole encoded string is processed.
  * 
- * Both steps run in linear time with respect to the total number of characters.
+ * Both operations run in linear time with respect to the total number of characters.
  *
  * --- Complexity ---
- * Time Complexity:  O(total_chars) – each character of the input strings is visited a constant number of times during encoding and decoding.
- * Space Complexity: O(total_chars) – the encoded string stores all characters plus a small overhead for the length prefixes.
+ * Time Complexity:  O(N) where N is the sum of lengths of all strings (including the extra characters for lengths and separators).
+ * Space Complexity: O(N) for the output string in encode and for the resulting vector in decode.
  */
 
 #include <iostream>
@@ -49,11 +49,11 @@ public:
         string encoded;
         encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
                                             [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size() * 5 ); // rough reservation
+                         + strs.size()*5 ); // rough reserve
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '#';
+            encoded += '/';          // separator that never appears in the length part
             encoded += s;
         }
         return encoded;
@@ -65,16 +65,17 @@ public:
         size_t i = 0, n = s.size();
 
         while (i < n) {
-            // find delimiter '#'
+            // read length
             size_t j = i;
-            while (j < n && s[j] != '#') ++j;
-            // length substring is [i, j)
-            size_t len = stoull(s.substr(i, j - i));
-            // extract the actual string
-            string cur = s.substr(j + 1, len);
-            result.push_back(std::move(cur));
-            // move cursor past the extracted part
-            i = j + 1 + len;
+            while (j < n && s[j] != '/') ++j;
+            // j now points to the separator
+            string lenStr = s.substr(i, j - i);
+            size_t len = stoull(lenStr);   // safe for large lengths
+            i = j + 1;                     // skip the separator
+
+            // extract the original string of length 'len'
+            result.emplace_back(s.substr(i, len));
+            i += len;
         }
         return result;
     }
