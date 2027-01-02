@@ -7,28 +7,24 @@
  * Status: Submission Failed (HTTP 403) (Runtime: N/A, Memory: N/A)
  *
  * --- Intuition ---
- * Encode each string by prefixing it with its length and a non‑numeric separator.
- * During decoding we can read the length, skip the separator, and extract exactly that many characters – this works for any possible characters inside the original strings (including the separator itself).
+ * Encode each string with its length followed by a special separator. Knowing the length lets us read the exact number of characters for every original string, so any character (including the separator) can appear inside the strings safely.
  *
  * --- Approach ---
  * 1. **Encode**
- * * Initialise an empty `std::string ans`.
- * * For every string `s` in the input vector:
- * * Append `std::to_string(s.size())`, then a single character separator (e.g., '`/`'), then the string `s` itself.
- * * Return the concatenated result.
+ * * For every string `str` in the input vector, append `len(str)`, a delimiter (choose `'#'`), and then `str` itself to the result string.
+ * * The delimiter is guaranteed to appear only between the length field and the actual data, never inside the length field.
  * 
  * 2. **Decode**
- * * Scan the encoded string with an index `i`.
- * * While `i` is not at the end:
- * * Read digits from `i` until the separator '`/`' is met – this gives the length `len`.
- * * Move past the separator, take the next `len` characters as one original string, push it into the answer vector.
- * * Advance `i` by `len`.
+ * * Scan the encoded string from left to right.
+ * * Read characters until the delimiter `'#'` to obtain the length `L`.
+ * * Convert the collected digits to an integer, then take the next `L` characters as the original string.
+ * * Advance the pointer past those `L` characters and repeat until the end of the encoded string.
  * 
- * Both steps run in linear time with respect to the total number of characters.
+ * 3. Return the reconstructed vector of strings.
  *
  * --- Complexity ---
- * Time Complexity:  O(N) where N is the sum of lengths of all strings (including separators).
- * Space Complexity: O(N) for the output string / vector (the algorithm uses only a few extra variables).
+ * Time Complexity:  O(total_characters) – each character of the input and the encoded string is processed a constant number of times.
+ * Space Complexity: O(total_characters) – the encoded string stores all characters plus a small overhead for lengths.
  */
 
 #include <iostream>
@@ -47,40 +43,39 @@ using namespace std;
 
 class Solution {
 public:
-    // Encode a list of strings to a single string.
+    // Encodes a list of strings to a single string.
     string encode(const vector<string>& strs) {
         string encoded;
         encoded.reserve( (size_t)accumulate(strs.begin(), strs.end(), 0LL,
                                             [](long long sum, const string& s){ return sum + s.size(); })
-                         + strs.size()*5 ); // rough reservation
+                         + strs.size()*5 ); // rough reserve
 
         for (const string& s : strs) {
             encoded += to_string(s.size());
-            encoded += '/';          // separator: not a digit, safe because length is numeric only
+            encoded += '#';               // delimiter between length and data
             encoded += s;
         }
         return encoded;
     }
 
-    // Decode a single string to a list of strings.
+    // Decodes a single string to a list of strings.
     vector<string> decode(const string& s) {
-        vector<string> decoded;
+        vector<string> result;
         size_t i = 0, n = s.size();
 
         while (i < n) {
             // read length
-            size_t len = 0;
-            while (i < n && isdigit(s[i])) {
-                len = len * 10 + (s[i] - '0');
-                ++i;
-            }
-            // skip separator '/'
-            ++i; // we assume the format is always correct (as produced by encode)
+            size_t j = i;
+            while (j < n && s[j] != '#') ++j;
+            // j now points to delimiter
+            string lenStr = s.substr(i, j - i);
+            size_t len = stoull(lenStr);   // length of the next word
+            i = j + 1;                     // move past '#'
 
-            // extract the original string of length 'len'
-            decoded.emplace_back(s.substr(i, len));
-            i += len;
+            // extract the word
+            result.emplace_back(s.substr(i, len));
+            i += len;                      // move to start of next length field
         }
-        return decoded;
+        return result;
     }
 };
